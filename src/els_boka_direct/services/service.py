@@ -1,12 +1,15 @@
-"""Login workflow and in-memory authenticated ELS sessions."""
+"""workflow and in-memory authenticated ELS sessions."""
 
 import asyncio
 from dataclasses import dataclass
+from datetime import datetime
 import secrets
 from time import monotonic
-from typing import Callable
+from typing import Any, Callable
 
 from els_boka_direct.client.els_client import ELSClient
+from els_boka_direct.models.balance import Balance
+from els_boka_direct.models.machine import Machine
 
 SESSION_TTL_SECONDS = 30 * 60
 
@@ -17,6 +20,10 @@ class InvalidCredentialsError(ValueError):
 
 class SessionNotFoundError(LookupError):
     """Raised when an API session is missing or has expired."""
+
+
+class MachineNotFoundError(LookupError):
+    """Raised when a machine is not present on the status page."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,7 +38,7 @@ class _StoredSession:
     last_used: float
 
 
-class AuthenticationService:
+class ELSService:
     """Create and manage per-client ELS sessions in this process."""
 
     def __init__(
@@ -108,3 +115,46 @@ class AuthenticationService:
             expired = [self._sessions.pop(token) for token in expired_tokens]
         for session in expired:
             await session.client.aclose()
+
+    async def get_status(self, access_token: str) -> list[Machine]:
+        client = await self.get_client(access_token)
+        return await client.get_machines()
+
+    async def get_machine(self, access_token: str, machine_name: str) -> Machine:
+        machines = await self.get_status(access_token)
+        for machine in machines:
+            if machine.name.casefold() == machine_name.casefold():
+                return machine
+        raise MachineNotFoundError(f"Machine {machine_name!r} was not found")
+
+    async def get_availability(
+        self,
+        access_token: str,
+        machine_name: str,
+        start: datetime,
+        end: datetime,
+    ) -> list[Any]:
+        await self.get_machine(access_token, machine_name)
+        client = await self.get_client(access_token)
+        slots = await client.get_booking_page()
+        return [
+            slot
+            for slot in slots
+            if slot.starts_at < end and start < slot.ends_at
+        ]
+
+    async def get_balance(self, access_token: str) -> Balance:
+        client = await self.get_client(access_token)
+        return await client.get_balance()
+
+    async def get_bookings(self, access_token: str) -> list[Any]:
+        client = await self.get_client(access_token)
+        return await client.get_my_page()
+
+    async def get_booking(self, access_token: str, booking_id: str) -> Any | None:
+        bookings = await self.get_bookings(access_token)
+        for booking in bookings:
+            if booking.booking_id == booking_id:
+                return booking
+        return None
+

@@ -7,13 +7,11 @@ from els_boka_direct.main import app
 client = TestClient(app)
 
 
-def test_machine_listing_is_explicitly_not_implemented() -> None:
+def test_machine_listing_requires_a_bearer_session() -> None:
     response = client.get("/api/v1/machines")
 
-    assert response.status_code == 501
-    assert response.json() == {
-        "detail": "Machine status retrieval is not implemented yet"
-    }
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Bearer session token required"}
 
 
 def test_booking_create_validates_time_range_before_unimplemented_handler() -> None:
@@ -43,8 +41,8 @@ def test_valid_booking_request_reaches_explicit_unimplemented_handler() -> None:
     assert response.json() == {"detail": "Booking creation is not implemented yet"}
 
 
-def test_balance_endpoint_is_explicitly_not_implemented() -> None:
+def test_balance_endpoint_requires_a_bearer_session() -> None:
     response = client.get("/api/v1/balance")
 
-    assert response.status_code == 501
-    assert response.json() == {"detail": "Balance retrieval is not implemented yet"}
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Bearer session token required"}

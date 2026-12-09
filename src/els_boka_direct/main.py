@@ -6,13 +6,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from els_boka_direct.api.routes import router, v1_router
-from els_boka_direct.services.authentication import AuthenticationService
+from els_boka_direct.services.service import ELSService
 
 
 def create_app(
-    authentication_service: AuthenticationService | None = None,
+    authentication_service: ELSService | None = None,
 ) -> FastAPI:
-    auth_service = authentication_service or AuthenticationService()
+    auth_service = authentication_service or ELSService()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

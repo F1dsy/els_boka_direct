@@ -33,13 +33,14 @@ frontend or Home Assistant integration can use.
 - **API** provides stable JSON endpoints for frontend and Home Assistant
   consumers.
 
-The API currently includes a health endpoint. The status-page parser is
-implemented in `src/els_boka_direct/scraper/status_page.py`; it returns
-individual `Machine` records for the three washers and one dryer in the sample.
-The balance-page parser in `src/els_boka_direct/scraper/balance_page.py`
-returns a `Balance` and its visible `BalanceTransaction` records. The balance
-page does not label a currency, so the model leaves it unspecified. Models for
-booking, account, and settings data should be based on samples of those pages.
+The status-page parser is implemented in
+`src/els_boka_direct/scraper/status_page.py`; it returns individual `Machine`
+records for the three washers and one dryer in the sample. The balance-page
+parser in `src/els_boka_direct/scraper/balance_page.py` returns a `Balance` and
+its visible `BalanceTransaction` records. The balance page does not label a
+currency, so the model leaves it unspecified. The booking and My Page parsers
+are still placeholders, and account and settings data need page samples before
+their response shapes can be implemented.
 The Web Forms helper in `src/els_boka_direct/client/webforms.py` extracts form
 fields, action, and method, then prepares postback data from an event target or
 a `__doPostBack` link. Login is implemented using the form in
@@ -84,7 +85,7 @@ The versioned API contract is available under `/api/v1`:
 - `GET /settings` and `PATCH /settings` for user settings
 - `POST /auth/login` and `DELETE /auth/session` for authentication
 
-These endpoints currently return HTTP `501 Not Implemented` where they depend
-on the upstream website. Booking request validation and the API schemas are
-available now; connecting those endpoints to the Web Forms client requires
-samples of the booking, account, and settings pages and their postback actions.
+Machine status, availability, balance, and booking GETs use the authenticated
+ELS service and client. Creating/canceling bookings, account details, and
+settings still return HTTP `501 Not Implemented`; completing those paths
+requires page samples and their Web Forms postback actions.

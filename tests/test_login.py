@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from els_boka_direct.client.els_client import ELSClient
 from els_boka_direct.main import create_app
-from els_boka_direct.services.authentication import AuthenticationService
+from els_boka_direct.services.service import ELSService
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 
@@ -46,7 +46,7 @@ def _transport(*, accept_login: bool) -> httpx.MockTransport:
 
 
 def test_login_api_creates_session_and_logout_closes_it() -> None:
-    auth_service = AuthenticationService(
+    auth_service = ELSService(
         client_factory=lambda: ELSClient(
             base_url="https://test.local",
             transport=_transport(accept_login=True),
@@ -75,7 +75,7 @@ def test_login_api_creates_session_and_logout_closes_it() -> None:
 
 
 def test_login_api_rejects_credentials_when_login_form_remains() -> None:
-    auth_service = AuthenticationService(
+    auth_service = ELSService(
         client_factory=lambda: ELSClient(
             base_url="https://test.local",
             transport=_transport(accept_login=False),
