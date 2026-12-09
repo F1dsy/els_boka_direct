@@ -1,0 +1,161 @@
+
+<!DOCTYPE html>
+<html lang="sv">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="description" content="R-CARD M5 Webbokning för ELS (ELS Boka Direkt)" /><title>
+	ELS Boka Direkt
+</title><link href="styles.css" rel="stylesheet" />
+    <script src='/DB0085/Script/jquery-3.7.1.min.js'></script>
+    <script>
+        $(function () {
+            const messagediv = $('div[id$="PanelMessage"]'),
+                message = $('span[id$="MessageText"]'),
+                msgImg = $('img[id$="MessageImg"]'),
+                msgType = $('input[id$="MessageType"]');
+
+            messagediv.hide();
+
+            if ($.trim(message.text()).length > 0) {
+                const baseUrl = '/DB0085/';
+                msgImg.attr('src', baseUrl + (msgType.val() === 'ERROR' ? 'grafik/error.png' : 'grafik/Ok32.png'));
+                messagediv.show(200);
+            }
+        });
+    </script>
+    
+    <script src="Script/jquery-3.7.1.min.js"></script>
+    <script>
+        $(function () {
+            var txtPwd = $('#tbPassword');
+        txtPwd.on('keydown', function (event) {
+            if (event.key === "Enter" && txtPwd.val().length > 0) {
+                __doPostBack('ctl00$ContentPlaceHolder1$btOK', '');
+            }
+        });
+        $('#tbUsername').focus();
+    });
+    </script>
+</head>
+<body>
+    <form method="post" action="./Default.aspx" id="form1">
+<div class="aspNetHidden">
+<input type="hidden" name="__EVENTTARGET" id="__EVENTTARGET" value="" />
+<input type="hidden" name="__EVENTARGUMENT" id="__EVENTARGUMENT" value="" />
+<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="/wEPDwUKMTUyNjAwNDc5Mw9kFgJmD2QWAgIDD2QWBgIBDw8WAh4HVmlzaWJsZWhkFgJmDxUCGS9EQjAwODUvZ3JhZmlrL3VubG9jay5wbmcHTG9nIGluZGQCAw9kFgICAQ9kFgoCAQ8PFgIeBFRleHQFClZpc2lvbiBXZWJkZAIDDw8WAh8BBQVOYXZuOmRkAgcPDxYCHwEFDEFkZ2FuZ3Nrb2RlOmRkAgsPDxYCHwEFB0xvZyBpbmRkZAINDw8WAh8BBQpHbGVtdCBrb2RlZGQCBQ8PFgIfAQUyVmVyc2lvbiAxLjUuNCBDb3B5cmlnaHQgRWxlY3Ryb2x1eCBQcm9mZXNzaW9uYWwgQUJkZGRx0P3jsteOjPWT5WORJrGAh1PB5KmrzQllB9JswusN2A==" />
+</div>
+
+<script type="text/javascript">
+//<![CDATA[
+var theForm = document.forms['form1'];
+if (!theForm) {
+    theForm = document.form1;
+}
+function __doPostBack(eventTarget, eventArgument) {
+    if (!theForm.onsubmit || (theForm.onsubmit() != false)) {
+        theForm.__EVENTTARGET.value = eventTarget;
+        theForm.__EVENTARGUMENT.value = eventArgument;
+        theForm.submit();
+    }
+}
+//]]>
+</script>
+
+
+<div class="aspNetHidden">
+
+	<input type="hidden" name="__VIEWSTATEGENERATOR" id="__VIEWSTATEGENERATOR" value="DA3D3F91" />
+	<input type="hidden" name="__EVENTVALIDATION" id="__EVENTVALIDATION" value="/wEdAAamyPcFS2RCo0Hyc2pG/pvXhuD8wz2h3vZjnXnLv7R9TETTHyD1FBlOOr3s0Lj+w/qnkVrUXF09E6YuiCowTMtts9Qum+453p8Kx7T9nNvBKEzxJlh5VGXxA5DvM4xhWtXPF0EEQt9ezZJ9lOoxKqij8JReln+enTukqHDUKNdFLw==" />
+</div>
+        <div class="main-container">
+            <table cellspacing="6" cellpadding="0" width="760" align="center" border="0">
+                <tr>
+                    <td class="logo-cell">
+                        <img src='/DB0085/grafik/logo.jpg' alt="">
+                    </td>
+                </tr>
+                <tr>
+                    <td class="time-cell">
+                        <span id="lbTid" class="ELS_M"></span>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <div class="buttons">
+                        </div>
+                        <div class="buttons buttons-right">
+                            
+                        </div>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <div id="PanelMessage" class="panel">
+	
+                            <div class="message-image-container">
+                                <img id="MessageImg" alt="" class="icon-small" src="grafik/error.png" />
+                            </div>
+                            <div class="message-text-container">
+                                <span id="MessageText"></span>
+                            </div>
+                            <input type="hidden" name="ctl00$MessageType" id="MessageType" value="ERROR" />
+                        
+</div>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        
+    <div class="panel">
+        <div id="infostatus" class="info-status">
+            <div>
+                <div>
+                    <table class="full-width">
+                        <tr class="logintext-center">
+                            <td colspan="3">
+                                <span id="lbLoginRubrik" class="ELS_L">Vision Web</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <table class="centered-table">
+                                    <tr>
+                                        <td>
+                                            <span id="lbLoginUsernameRubrik" class="ELS_M">Navn:</span><br>
+                                            <input name="ctl00$ContentPlaceHolder1$tbUsername" type="text" size="12" id="tbUsername" tabindex="1" class="login-textbox" placeholder="Username" />
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>
+                                            <span id="lbLoginPasswordRubrik" class="ELS_M">Adgangskode:</span><br>
+                                            <input name="ctl00$ContentPlaceHolder1$tbPassword" type="password" size="13" id="tbPassword" tabindex="2" class="login-textbox" autocomplete="off" placeholder="Password" />
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>
+                                            <input type="button" name="ctl00$ContentPlaceHolder1$btOK" value="Log ind" onclick="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$btOK&#39;,&#39;&#39;)" id="btOK" tabindex="3" class="ELS_M" /><br>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>
+                                            <a id="LinkButtonRecoverPassword" href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$LinkButtonRecoverPassword&#39;,&#39;&#39;)">Glemt kode</a>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+                    </td>
+                </tr>
+            </table>
+        </div>
+        <div align="center">
+            <span id="lbCopyright" class="label-text"></span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+            <span id="lbVersion" class="label-text">Version 1.5.4 Copyright Electrolux Professional AB</span>
+        </div>
+    </form>
+</body>
+</html>
