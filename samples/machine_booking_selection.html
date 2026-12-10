@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="R-CARD M5 Webbokning för ELS (ELS Boka Direkt)"
+    />
+    <title>ELS Boka Direkt</title>
+    <link href="../styles.css" rel="stylesheet" />
+    <script src="/DB0085/Script/jquery-3.7.1.min.js"></script>
+    <script>
+      $(function () {
+        const $messageDiv = $('div[id$="PanelMessage"]');
+        const $messageText = $('span[id$="MessageText"]');
+        const $msgImg = $('img[id$="MessageImg"]');
+        const $msgType = $('input[id$="MessageType"]');
+
+        $messageDiv.hide();
+
+        // Only proceed if there is non-empty message text
+        const text = $.trim($messageText.text());
+        if (text.length === 0) {
+          return;
+        }
+
+        // Normalize type and map to filename
+        const type = ($.trim($msgType.val()) || "").toUpperCase();
+
+        const baseUrl = "/DB0085/";
+        const iconMap = {
+          ERROR: "grafik/error.png",
+          OK: "grafik/Ok32.png",
+          INFO: "grafik/information.png",
+          WARN: "grafik/warning.png",
+        };
+
+        const iconPath = iconMap[type] || "grafik/information.png"; // default fallback
+        $msgImg.attr("src", baseUrl + iconPath);
+        $messageDiv.show(200); // Show with a clear duration (200ms)
+      });
+    </script>
+  </head>
+  <body>
+    <form method="post" action="./MachineGroup.aspx" id="form1">
+      <div class="aspNetHidden">
+        <input type="hidden" name="__EVENTTARGET" id="__EVENTTARGET" value="" />
+        <input
+          type="hidden"
+          name="__EVENTARGUMENT"
+          id="__EVENTARGUMENT"
+          value=""
+        />
+        <input
+          type="hidden"
+          name="__VIEWSTATE"
+          id="__VIEWSTATE"
+          value="/wEPDwUKLTQwMTEzOTIzNA9kFgJmD2QWAgIDD2QWGGYPDxYGHgRUZXh0BRRUb3JzZGFnIDEwIERlYyAyMjoxNR4JRm9yZUNvbG9yCQAAAAAeBF8hU0ICBGRkAgEPDxYCHgdWaXNpYmxlaGQWAmYPFQIbL0RCMDA4NS9ncmFmaWsvdGVybWluYWwucG5nBVBhbmVsZAICD2QWAmYPFQIeL0RCMDA4NS9ncmFmaWsvaW5mb3JtYXRpb24ucG5nBUluZm8gZAIDD2QWAmYPFQIZL0RCMDA4NS9ncmFmaWsvcGVyc29uLnBuZwhNaW4gc2lkZWQCBA8PZBYCHgVzdHlsZQUlYm9yZGVyOjJweCBzb2xpZCAjOUNGO2N1cnNvcjpkZWZhdWx0OxYCZg8VAhsvREIwMDg1L2dyYWZpay9jYWxlbmRhci5wbmcIQmVzdGlsbGVkAgUPZBYCZg8VAhkvREIwMDg1L2dyYWZpay9zdGF0dXMucG5nBlN0YXR1c2QCBg9kFgJmDxUCGi9EQjAwODUvZ3JhZmlrL2JhbGFuY2UucG5nBVNhbGRvZAIHD2QWAmYPFQIbL0RCMDA4NS9ncmFmaWsvc2V0dGluZ3MucG5nDUluZHN0aWxsaW5nZXJkAggPZBYCZg8VAhkvREIwMDg1L2dyYWZpay91bmxvY2sucG5nBkxvZyB1ZGQCCg9kFgQCAQ9kFgICAQ8PFgYfAAUIQmVzdGlsbGUfAQkAAAAAHwICBGRkAgMPZBYQZg8PFgYfAAUKVmFsZ3QgdGlkOh8BCQAAAAAfAgIEZGQCAQ8PFgYfAAUTTMO2cmRhZyAxMiBkZWNlbWJlch8BCQAAAAAfAgIEZGQCAg8PFgYfAAUNMDc6NDUgLSAxMDowMB8BCQAAAAAfAgIEZGQCIw8PFgYeB1Rvb2xUaXBlHwAFBlZhc2sgMR8DZxYCHwQFXXdpZHRoOiAxMjBweDsgaGVpZ2h0OiA1MHB4OyBjb2xvcjogMDAwMDAwOyBiYWNrZ3JvdW5kLWNvbG9yOiAjMDBBMDAwOyBib3JkZXI6IHNvbGlkIDFweCAjMDAwO2QCJA8PFgYfBWUfAAUGVmFzayAyHwNnFgIfBAVUd2lkdGg6MTIwcHg7aGVpZ2h0OjUwcHg7Y29sb3I6MDAwMDAwO2JhY2tncm91bmQtY29sb3I6IzAwQTAwMDtib3JkZXI6c29saWQgM3B4ICMwMDA7ZAIlDw8WBh8FZR8ABQZWYXNrIDMfA2cWAh8EBV13aWR0aDogMTIwcHg7IGhlaWdodDogNTBweDsgY29sb3I6IDAwMDAwMDsgYmFja2dyb3VuZC1jb2xvcjogIzAwQTAwMDsgYm9yZGVyOiBzb2xpZCAxcHggIzAwMDtkAkMPDxYCHwAFB1RpbGJhZ2VkZAJEDw8WAh8ABQhCZXN0aWxsZWRkAgwPDxYCHwAFMlZlcnNpb24gMS41LjQgQ29weXJpZ2h0IEVsZWN0cm9sdXggUHJvZmVzc2lvbmFsIEFCZGQCDQ8PFgIfAAUbS2xpayBoZXIgZm9yIGF0IGFudmVuZGUgYXBwZGRkDHE3UKQVb75a+PkcUXrYia0mG/uuuBBe2IyfuM0xHQ8="
+        />
+      </div>
+
+      <script type="text/javascript">
+        //<![CDATA[
+        var theForm = document.forms["form1"];
+        if (!theForm) {
+          theForm = document.form1;
+        }
+        function __doPostBack(eventTarget, eventArgument) {
+          if (!theForm.onsubmit || theForm.onsubmit() != false) {
+            theForm.__EVENTTARGET.value = eventTarget;
+            theForm.__EVENTARGUMENT.value = eventArgument;
+            theForm.submit();
+          }
+        }
+        //]]>
+      </script>
+
+      <div class="aspNetHidden">
+        <input
+          type="hidden"
+          name="__VIEWSTATEGENERATOR"
+          id="__VIEWSTATEGENERATOR"
+          value="AA5D6644"
+        />
+        <input
+          type="hidden"
+          name="__EVENTVALIDATION"
+          id="__EVENTVALIDATION"
+          value="/wEdAA62UO/foV+h3xLttKdpJSuFdM9mgSxBN5JSAtMI6Io2O2ddN6Tfw7ytOwnbf56UlU4a90dNFxRhB4EKGhPpDm51hD60JLVl2PrOMK1eqnMDRD0wkttFDL+rH26xZXrEnHJwTY9qzAp4NrWY9Pu6ITNnKOUi1lBSatF6GcxhED/Qaobg/MM9od72Y515y7+0fUyNfPtVI9PT50Mby0UzPVoypMLNoW0aKlFdYrgpue4Fh8RAWu1Zn36J25e/T4x0EV2I480Nlb7knddzVeVDKaGyV6gfARUO3YqheAAnIH206pK5jBo96JKk+Wys7MdkaZLViDmV8aTlf9lq2xSXw3Gn"
+        />
+      </div>
+      <div class="main-container">
+        <table
+          cellspacing="6"
+          cellpadding="0"
+          width="760"
+          align="center"
+          border="0"
+        >
+          <tr>
+            <td class="logo-cell" colspan="2">
+              <img src="/DB0085/grafik/logo.jpg" alt="" />
+            </td>
+          </tr>
+          <tr>
+            <td class="time-cell" colspan="2">
+              <span id="lbTid" class="ELS_S" style="color: #000000"
+                >Torsdag 10 Dec 22:15</span
+              >
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="buttons">
+                <a
+                  id="LinkButtonInformation"
+                  class="regular"
+                  href="javascript:__doPostBack(&#39;ctl00$LinkButtonInformation&#39;,&#39;&#39;)"
+                >
+                  <img src="/DB0085/grafik/information.png" alt="" />Info
+                </a>
+                <a
+                  id="LinkMain"
+                  class="regular min-75"
+                  href="javascript:__doPostBack(&#39;ctl00$LinkMain&#39;,&#39;&#39;)"
+                >
+                  <img src="/DB0085/grafik/person.png" alt="" />Min side</a
+                >
+                <a
+                  id="LinkBooking"
+                  class="regular min-75"
+                  href="javascript:__doPostBack(&#39;ctl00$LinkBooking&#39;,&#39;&#39;)"
+                  style="border: 2px solid #9cf; cursor: default"
+                >
+                  <img src="/DB0085/grafik/calendar.png" alt="" />Bestille</a
+                >
+                <a
+                  id="LinkStatus"
+                  class="regular min-75"
+                  href="javascript:__doPostBack(&#39;ctl00$LinkStatus&#39;,&#39;&#39;)"
+                >
+                  <img src="/DB0085/grafik/status.png" alt="" />Status</a
+                >
+                <a
+                  id="LinkBalance"
+                  class="regular min-75"
+                  href="javascript:__doPostBack(&#39;ctl00$LinkBalance&#39;,&#39;&#39;)"
+                >
+                  <img src="/DB0085/grafik/balance.png" alt="" />Saldo</a
+                >
+                <a
+                  id="LinkSettings"
+                  class="regular min-75"
+                  href="javascript:__doPostBack(&#39;ctl00$LinkSettings&#39;,&#39;&#39;)"
+                >
+                  <img
+                    src="/DB0085/grafik/settings.png"
+                    alt=""
+                  />Indstillinger</a
+                >
+              </div>
+              <div class="buttons buttons-right">
+                <a
+                  id="LinkLogOut"
+                  class="regular min-75"
+                  href="javascript:__doPostBack(&#39;ctl00$LinkLogOut&#39;,&#39;&#39;)"
+                >
+                  <img src="/DB0085/grafik/unlock.png" alt="" />Log ud</a
+                >
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2">
+              <div id="PanelMessage" class="panel">
+                <div class="message-image-container">
+                  <img
+                    id="MessageImg"
+                    alt=""
+                    class="icon-small"
+                    src="../grafik/error.png"
+                    align="bottom"
+                  />
+                </div>
+                <div class="message-text-container">
+                  <span id="MessageText">Du har 3 bestillinger tilbage.</span>
+                </div>
+                <input
+                  type="hidden"
+                  name="ctl00$MessageType"
+                  id="MessageType"
+                  value="INFO"
+                />
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2">
+              <div class="panel">
+                <div id="infodivexpand">
+                  <div class="info-row">
+                    <div style="float: left">
+                      <img
+                        src="../grafik/calendar.png"
+                        alt=""
+                        class="icon-small"
+                      />
+                    </div>
+                    <div
+                      style="float: left; margin-left: 5px; text-align: center"
+                    >
+                      <span id="lbMaskingruppRubrik" style="color: #000000"
+                        >Bestille</span
+                      >
+                    </div>
+                  </div>
+                </div>
+                <div id="infostatus" class="info-status">
+                  <div style="height: 5px"></div>
+                  <div style="">
+                    <div align="center">
+                      <span
+                        id="lbMaskingruppValdtidRubrik"
+                        class="ELS_L"
+                        style="color: #000000"
+                        >Valgt tid:</span
+                      ><br />
+                      <table width="400">
+                        <tr>
+                          <td align="center" width="50%">
+                            <span
+                              id="lbMaskingruppValdDag"
+                              class="ELS_M"
+                              style="color: #000000"
+                              >Lördag 12 december</span
+                            >
+                          </td>
+                          <td align="center" width="50%">
+                            <span
+                              id="lbMaskingruppValdTid"
+                              class="ELS_M"
+                              style="color: #000000"
+                              >07:45 - 10:00</span
+                            >
+                          </td>
+                        </tr>
+                      </table>
+                      <br />
+
+                      <br />
+
+                      <table width="500" align="center">
+                        <tr>
+                          <td align="center" width="25%">
+                            <input
+                              type="submit"
+                              name="ctl00$ContentPlaceHolder1$bt2Maskingrupp0"
+                              value="Vask 1"
+                              id="bt2Maskingrupp0"
+                              tabindex="2"
+                              style="
+                                width: 120px;
+                                height: 50px;
+                                color: 000000;
+                                background-color: #00a000;
+                                border: solid 1px #000;
+                              "
+                            />
+                          </td>
+                          <td align="center" width="25%">
+                            <input
+                              type="submit"
+                              name="ctl00$ContentPlaceHolder1$bt2Maskingrupp1"
+                              value="Vask 2"
+                              id="bt2Maskingrupp1"
+                              tabindex="3"
+                              style="
+                                width: 120px;
+                                height: 50px;
+                                color: 000000;
+                                background-color: #00a000;
+                                border: solid 3px #000;
+                              "
+                            />
+                          </td>
+                          <td align="center" width="25%">
+                            <input
+                              type="submit"
+                              name="ctl00$ContentPlaceHolder1$bt2Maskingrupp2"
+                              value="Vask 3"
+                              id="bt2Maskingrupp2"
+                              tabindex="4"
+                              style="
+                                width: 120px;
+                                height: 50px;
+                                color: 000000;
+                                background-color: #00a000;
+                                border: solid 1px #000;
+                              "
+                            />
+                          </td>
+                          <td align="center" width="25%"></td>
+                        </tr>
+                        <tr>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                        </tr>
+                        <tr>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                        </tr>
+                        <tr>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                        </tr>
+                        <tr>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                        </tr>
+                        <tr>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                        </tr>
+                        <tr>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                        </tr>
+                        <tr>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                          <td align="center" width="25%"></td>
+                        </tr>
+                      </table>
+                      <br />
+
+                      <br />
+                      <br />
+                      <input
+                        type="submit"
+                        name="ctl00$ContentPlaceHolder1$btMaskingruppBack"
+                        value="Tilbage"
+                        id="btMaskingruppBack"
+                        tabindex="20"
+                        class="ELS_M"
+                      />
+                      <input
+                        type="submit"
+                        name="ctl00$ContentPlaceHolder1$btMaskingruppRandom"
+                        value="Bestille"
+                        id="btMaskingruppRandom"
+                        tabindex="1"
+                        class="ELS_M"
+                      /><br />
+                      <br />
+                    </div>
+                  </div>
+                </div>
+                <br />
+              </div>
+            </td>
+          </tr>
+        </table>
+      </div>
+      <div align="center">
+        <span id="lbCopyright" class="label-text"></span
+        >&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+        <span id="lbVersion" class="label-text"
+          >Version 1.5.4 Copyright Electrolux Professional AB</span
+        >
+      </div>
+      <div align="center">
+        <a id="QrCode" href="../QrCode.aspx">Klik her for at anvende app</a>
+      </div>
+    </form>
+  </body>
+</html>

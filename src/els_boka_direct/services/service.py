@@ -2,10 +2,13 @@
 
 import asyncio
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, date
 import secrets
 from time import monotonic
-from typing import Any, Callable
+from typing import Callable
+
+from els_boka_direct.api.schemas import BalanceAndTransactions, Booking as APIBooking
+from els_boka_direct.api.schemas import CalendarSlot as APICalendarSlot
 
 from els_boka_direct.client.els_client import ELSClient
 from els_boka_direct.models.balance import Balance
@@ -53,12 +56,12 @@ class ELSService:
         self._sessions: dict[str, _StoredSession] = {}
         self._lock = asyncio.Lock()
 
-    async def login(self, username: str, password: str) -> LoginSession:
+    async def login(self) -> LoginSession:
         await self._purge_expired()
         client = self._client_factory()
         retained = False
         try:
-            result = await client.login(username, password)
+            result = await client.login()
             if not result.authenticated:
                 raise InvalidCredentialsError(
                     result.message or "Invalid username or password"
@@ -127,34 +130,60 @@ class ELSService:
                 return machine
         raise MachineNotFoundError(f"Machine {machine_name!r} was not found")
 
-    async def get_availability(
-        self,
-        access_token: str,
-        machine_name: str,
-        start: datetime,
-        end: datetime,
-    ) -> list[Any]:
-        await self.get_machine(access_token, machine_name)
+    async def get_balance(self, access_token: str) -> BalanceAndTransactions:
         client = await self.get_client(access_token)
-        slots = await client.get_booking_page()
-        return [
-            slot
-            for slot in slots
-            if slot.starts_at < end and start < slot.ends_at
-        ]
+        balance = await client.get_balance()
 
-    async def get_balance(self, access_token: str) -> Balance:
+        return BalanceAndTransactions(
+            current_balance=balance.current_balance, transactions=balance.transactions
+        )
+
+    async def get_bookings(self, access_token: str) -> list[APIBooking]:
         client = await self.get_client(access_token)
-        return await client.get_balance()
+        bookings = await client.get_my_page()
 
-    async def get_bookings(self, access_token: str) -> list[Any]:
-        client = await self.get_client(access_token)
-        return await client.get_my_page()
+        api_bookings = []
+        for booking in bookings:
+            api_bookings.append(
+                APIBooking(
+                    booking_id=booking.booking_id,
+                    machine_name=booking.machine.name,
+                    timeslot=booking.timeslot,
+                    date=booking.date,
+                )
+            )
 
-    async def get_booking(self, access_token: str, booking_id: str) -> Any | None:
+        return api_bookings
+
+    async def get_booking(
+        self, access_token: str, booking_id: str
+    ) -> APIBooking | None:
         bookings = await self.get_bookings(access_token)
         for booking in bookings:
             if booking.booking_id == booking_id:
                 return booking
         return None
 
+    async def cancel_booking(self, access_token: str, booking_id: str) -> bool:
+        client = await self.get_client(access_token)
+        return await client.cancel_booking(booking_id)
+
+    async def get_calendar_slots(
+        self,
+        access_token: str,
+        start_date: date,
+        end_date: date,
+    ) -> list[APICalendarSlot]:
+        client = await self.get_client(access_token)
+        return await client.get_calendar_slots(start_date, end_date)
+
+    async def get_available_machines(
+        self,
+        access_token: str,
+        slot: APICalendarSlot,
+    ) -> list[Machine]:
+        if not slot.available:
+            return []
+
+        client = await self.get_client(access_token)
+        return await client.get_available_machines(slot)

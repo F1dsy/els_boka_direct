@@ -1,9 +1,12 @@
 """Request and response schemas for the public API."""
 
-from datetime import datetime
+from datetime import datetime, time, date
+from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel, Field, SecretStr, model_validator
+
+from els_boka_direct.models.balance import BalanceTransaction
 
 
 class BookingRequest(BaseModel):
@@ -21,14 +24,19 @@ class BookingRequest(BaseModel):
 class Booking(BaseModel):
     booking_id: str
     machine_name: str
-    starts_at: datetime
-    ends_at: datetime
-    status: str
+    timeslot: tuple[time, time]
+    date: date
 
 
-class AvailableSlot(BaseModel):
+class CalendarSlot(BaseModel):
     starts_at: datetime
     ends_at: datetime
+    available: bool
+
+
+class BalanceAndTransactions(BaseModel):
+    current_balance: Decimal
+    transactions: tuple[BalanceTransaction, ...]
 
 
 SettingsUpdate = dict[str, Any]

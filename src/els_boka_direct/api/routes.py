@@ -1,6 +1,6 @@
 """Public API routes."""
 
-from datetime import datetime
+from datetime import datetime, date
 from collections.abc import Awaitable
 from typing import Any, NoReturn, TypeVar
 
@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from els_boka_direct.api.schemas import (
-    AvailableSlot,
+    BalanceAndTransactions,
+    CalendarSlot,
     Booking,
     BookingRequest,
     LoginRequest,
@@ -86,15 +87,11 @@ def _not_implemented(feature: str) -> NoReturn:
 
 @v1_router.post("/auth/login", response_model=LoginResponse, tags=["authentication"])
 async def authenticate_els(
-    credentials: LoginRequest,
-    auth_service: ELSService = Depends(get_els_service),
+    service: ELSService = Depends(get_els_service),
 ) -> LoginResponse:
     """Log in to ELS and create an in-memory API session."""
     try:
-        session = await auth_service.login(
-            credentials.username,
-            credentials.password.get_secret_value(),
-        )
+        session = await service.login()
     except InvalidCredentialsError as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -119,7 +116,7 @@ async def authenticate_els(
 )
 async def logout(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    auth_service: ELSService = Depends(get_els_service),
+    service: ELSService = Depends(get_els_service),
 ) -> Response:
     """End an in-memory API session."""
     if credentials is None:
@@ -127,7 +124,7 @@ async def logout(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Bearer session token required",
         )
-    if not await auth_service.logout(credentials.credentials):
+    if not await service.logout(credentials.credentials):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="API session is invalid or expired",
@@ -169,40 +166,11 @@ async def get_machine(
         ) from error
 
 
-@v1_router.get(
-    "/machines/{machine_name}/availability",
-    response_model=list[AvailableSlot],
-    tags=["bookings"],
-)
-async def get_machine_availability(
-    machine_name: str,
-    start: datetime = Query(description="Start of the requested availability range"),
-    end: datetime = Query(description="End of the requested availability range"),
-    access_token: str = Depends(get_access_token),
-    service: ELSService = Depends(get_els_service),
-) -> list[AvailableSlot]:
-    """List bookable time slots for a machine in a time range."""
-    if end <= start:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="end must be later than start",
-        )
-    try:
-        return await _call_service(
-            service.get_availability(access_token, machine_name, start, end)
-        )
-    except MachineNotFoundError as error:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(error),
-        ) from error
-
-
-@v1_router.get("/balance", response_model=Balance, tags=["account"])
+@v1_router.get("/balance", response_model=BalanceAndTransactions, tags=["account"])
 async def get_balance(
     access_token: str = Depends(get_access_token),
     service: ELSService = Depends(get_els_service),
-) -> Balance:
+) -> BalanceAndTransactions:
     """Get the current balance and visible transaction history."""
     return await _call_service(service.get_balance(access_token))
 
@@ -252,15 +220,54 @@ async def get_booking(
     status_code=status.HTTP_204_NO_CONTENT,
     tags=["bookings"],
 )
-async def cancel_booking(booking_id: str) -> None:
+async def cancel_booking(
+    booking_id: str,
+    access_token: str = Depends(get_access_token),
+    service: ELSService = Depends(get_els_service),
+) -> None:
     """Cancel one of the current user's bookings."""
-    _not_implemented("Booking cancellation")
+    cancelled = await _call_service(service.cancel_booking(access_token, booking_id))
+    if not cancelled:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Booking was not found",
+        )
 
 
-@v1_router.get("/account", response_model=dict[str, Any], tags=["account"])
-async def get_account() -> dict[str, Any]:
-    """Get the current user's account details."""
-    _not_implemented("Account retrieval")
+@v1_router.get(
+    "/calendar",
+    response_model=list[CalendarSlot],
+    tags=["bookings"],
+)
+async def get_calendar_slots(
+    start_date: date,
+    end_date: date,
+    access_token: str = Depends(get_access_token),
+    service: ELSService = Depends(get_els_service),
+) -> list[CalendarSlot]:
+    if end_date < start_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="end_date must be on or after start_date",
+        )
+
+    return await _call_service(
+        service.get_calendar_slots(access_token, start_date, end_date)
+    )
+
+
+@v1_router.get(
+    "/calendar/slot",
+    response_model=list[Machine],
+    tags=["bookings"],
+)
+async def get_available_machines(
+    slot: CalendarSlot,
+    access_token: str = Depends(get_access_token),
+    service: ELSService = Depends(get_els_service),
+) -> list[Machine]:
+    """Get available machines for a slot."""
+    return await _call_service(service.get_available_machines(access_token, slot))
 
 
 @v1_router.get("/settings", response_model=dict[str, Any], tags=["settings"])

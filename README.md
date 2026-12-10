@@ -70,7 +70,16 @@ uvicorn els_boka_direct.main:app --reload --app-dir src
 Open `http://127.0.0.1:8000/docs` for the interactive API docs, or
 `http://127.0.0.1:8000/health` to check the service.
 
-Set `ELS_BOKA_BASE_URL` in the environment to configure the upstream site URL.
+Create a `.env` file in the project root to configure the upstream ELS account:
+
+```dotenv
+ELS_BOKA_BASE_URL=https://web.vasketur.dk
+ELS_BOKA_USERNAME=your-username
+ELS_BOKA_PASSWORD=your-password
+```
+
+The app loads `.env` when it reads settings. Variables already set in the process
+environment take precedence. `.env` is ignored by Git; do not commit credentials.
 
 ## API endpoints
 

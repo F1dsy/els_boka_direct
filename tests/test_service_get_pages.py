@@ -1,12 +1,13 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, time
 from decimal import Decimal
 
 from fastapi.testclient import TestClient
 
-from els_boka_direct.api.schemas import AvailableSlot, Booking
+from els_boka_direct.api.schemas import CalendarSlot
 from els_boka_direct.client.els_client import ELSClient
 from els_boka_direct.main import create_app
 from els_boka_direct.models.balance import Balance
+from els_boka_direct.models.booking import Booking
 from els_boka_direct.models.machine import Machine, MachineType
 from els_boka_direct.scraper.login_page import LoginPageResult
 from els_boka_direct.services.service import ELSService
@@ -23,27 +24,19 @@ class FakeELSClient(ELSClient):
             booked_by_me=False,
         )
         self.booking = Booking(
-            booking_id="booking-1",
-            machine_name="Vask 1",
-            starts_at=datetime(2026, 12, 10, 10, tzinfo=timezone.utc),
-            ends_at=datetime(2026, 12, 10, 10, 45, tzinfo=timezone.utc),
-            status="confirmed",
-        )
-        self.slot = AvailableSlot(
-            starts_at=self.booking.starts_at,
-            ends_at=self.booking.ends_at,
+            machine=self.machine,
+            date=date(2026, 12, 10),
+            timeslot=(time(10, 0), time(10, 45)),
         )
 
-    async def login(self, _username: str, _password: str) -> LoginPageResult:
-        return LoginPageResult(authenticated=True)
+    async def login(self, username: str, password: str) -> LoginPageResult:
+        return LoginPageResult(
+            authenticated=username == "user" and password == "password"
+        )
 
     async def get_machines(self) -> list[Machine]:
         self.calls.append("machines")
         return [self.machine]
-
-    async def get_booking_page(self) -> list[AvailableSlot]:
-        self.calls.append("booking_page")
-        return [self.slot]
 
     async def get_balance(self) -> Balance:
         self.calls.append("balance")
@@ -57,6 +50,25 @@ class FakeELSClient(ELSClient):
     async def get_my_page(self) -> list[Booking]:
         self.calls.append("my_page")
         return [self.booking]
+
+    async def get_calendar_slots(
+        self, start_date: date, end_date: date
+    ) -> list[CalendarSlot]:
+        self.calls.append("calendar")
+        if end_date < start_date:
+            return []
+        starts_at = datetime.combine(start_date, time(7, 45))
+        return [
+            CalendarSlot(
+                starts_at=starts_at,
+                ends_at=datetime.combine(start_date, time(10)),
+                available=True,
+            )
+        ]
+
+    async def get_available_machines(self, slot: CalendarSlot) -> list[Machine]:
+        self.calls.append("available_machines")
+        return [self.machine] if slot.available else []
 
     async def aclose(self) -> None:
         pass
@@ -80,30 +92,41 @@ def test_get_endpoints_use_service_and_els_page_methods() -> None:
             client.get("/api/v1/machines/Vask%201", headers=headers).status_code
             == 200
         )
-        assert (
-            client.get(
-                "/api/v1/machines/Vask%201/availability",
-                params={
-                    "start": "2026-12-10T09:00:00Z",
-                    "end": "2026-12-10T11:00:00Z",
-                },
-                headers=headers,
-            ).status_code
-            == 200
-        )
         assert client.get("/api/v1/balance", headers=headers).status_code == 200
         assert client.get("/api/v1/bookings", headers=headers).status_code == 200
         assert (
-            client.get("/api/v1/bookings/booking-1", headers=headers).status_code
+            client.get(
+                "/api/v1/bookings/id:Vask%201:2026-12-10:10", headers=headers
+            ).status_code
             == 200
         )
+        calendar = client.get(
+            "/api/v1/calendar",
+            params={"start_date": "2026-12-12", "end_date": "2026-12-12"},
+            headers=headers,
+        )
+        assert calendar.status_code == 200
+        assert calendar.json()[0]["available"] is True
+
+        available_machines = client.request(
+            "GET",
+            "/api/v1/calendar/slot",
+            json={
+                "starts_at": "2026-12-12T07:45:00",
+                "ends_at": "2026-12-12T10:00:00",
+                "available": True,
+            },
+            headers=headers,
+        )
+        assert available_machines.status_code == 200
+        assert available_machines.json()[0]["name"] == "Vask 1"
 
     assert els_client.calls == [
         "machines",
         "machines",
-        "machines",
-        "booking_page",
         "balance",
         "my_page",
         "my_page",
+        "calendar",
+        "available_machines",
     ]

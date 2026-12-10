@@ -71,7 +71,7 @@ def _parse_transactions(soup: BeautifulSoup) -> tuple[BalanceTransaction, ...]:
             BalanceTransaction(
                 date=transaction_date,
                 time=transaction_time,
-                object_name=object_name,
+                machine_name=object_name,
                 amount=_parse_amount(amount_text),
             )
         )

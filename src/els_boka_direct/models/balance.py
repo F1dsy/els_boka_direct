@@ -9,7 +9,7 @@ from decimal import Decimal
 class BalanceTransaction:
     date: date
     time: time
-    object_name: str
+    machine_name: str
     amount: Decimal
 
 
