@@ -1,20 +1,29 @@
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from fastapi.testclient import TestClient
 
-from els_boka_direct.main import app
-
-client = TestClient(app)
+from els_boka_direct.main import create_app
 
 
-def test_machine_listing_requires_a_bearer_session() -> None:
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("ELS_BOKA_ENVIRONMENT", raising=False)
+    with TestClient(create_app()) as test_client:
+        yield test_client
+
+
+def test_machine_listing_requires_a_bearer_session(client: TestClient) -> None:
     response = client.get("/api/v1/machines")
 
     assert response.status_code == 401
     assert response.json() == {"detail": "Bearer session token required"}
 
 
-def test_booking_create_validates_time_range_before_unimplemented_handler() -> None:
+def test_booking_create_validates_time_range_before_unimplemented_handler(
+    client: TestClient,
+) -> None:
     start = datetime.now(timezone.utc)
     invalid_booking = {
         "machine_name": "Vask 1",
@@ -27,7 +36,9 @@ def test_booking_create_validates_time_range_before_unimplemented_handler() -> N
     assert response.status_code == 422
 
 
-def test_valid_booking_request_reaches_explicit_unimplemented_handler() -> None:
+def test_valid_booking_request_reaches_explicit_unimplemented_handler(
+    client: TestClient,
+) -> None:
     start = datetime.now(timezone.utc)
     booking = {
         "machine_name": "Vask 1",
@@ -41,7 +52,7 @@ def test_valid_booking_request_reaches_explicit_unimplemented_handler() -> None:
     assert response.json() == {"detail": "Booking creation is not implemented yet"}
 
 
-def test_balance_endpoint_requires_a_bearer_session() -> None:
+def test_balance_endpoint_requires_a_bearer_session(client: TestClient) -> None:
     response = client.get("/api/v1/balance")
 
     assert response.status_code == 401

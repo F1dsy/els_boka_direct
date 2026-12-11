@@ -81,6 +81,11 @@ ELS_BOKA_PASSWORD=your-password
 The app loads `.env` when it reads settings. Variables already set in the process
 environment take precedence. `.env` is ignored by Git; do not commit credentials.
 
+For local development, set `ELS_BOKA_ENVIRONMENT=development` in `.env` to
+disable API bearer-token checks. The API will log in to ELS using the configured
+`ELS_BOKA_USERNAME` and `ELS_BOKA_PASSWORD`; this bypass is off by default and
+should not be enabled in a deployed environment.
+
 ## API endpoints
 
 The versioned API contract is available under `/api/v1`:

@@ -63,34 +63,27 @@ def _calendar_dates(soup: BeautifulSoup, year: int) -> tuple[date, ...]:
     if month is None:
         raise BookingPageParseError(f"Unrecognized calendar month: {month_name}")
 
-    day_numbers: list[int] = []
-    for index in range(7):
-        day_element = soup.find(id=f"lbCalendarDag{index}")
-        if not isinstance(day_element, Tag):
-            raise BookingPageParseError("Calendar day headings are missing")
-        match = re.search(r"\b(\d{1,2})\b", day_element.get_text(" ", strip=True))
-        if match is None:
-            raise BookingPageParseError("Calendar day heading has no day number")
-        day_numbers.append(int(match.group(1)))
+    first_day_element = soup.find(id="lbCalendarDag0")
 
-    dates: list[date] = []
-    current_month = month
-    current_year = year
-    previous_day = day_numbers[0]
-    for index, day_number in enumerate(day_numbers):
-        if index and day_number < previous_day:
-            if current_month == 12:
-                current_month = 1
-                current_year += 1
-            else:
-                current_month += 1
-        try:
-            dates.append(date(current_year, current_month, day_number))
-        except ValueError as error:
-            raise BookingPageParseError("Calendar contains an invalid date") from error
-        previous_day = day_number
+    if not isinstance(first_day_element, Tag):
+        raise BookingPageParseError("Calendar day headings are missing")
 
-    return tuple(dates)
+    first_day_text = first_day_element.get_text(" ", strip=True)
+    match = re.search(
+        r"\b(\d{1,2})\b",
+        first_day_text,
+    )
+    if match is None:
+        raise BookingPageParseError(
+            f"First calendar day heading has no day number: {first_day_element!r}"
+        )
+
+    try:
+        first_date = date(year, month, int(match.group(1)))
+    except ValueError as error:
+        raise BookingPageParseError("Calendar contains an invalid date") from error
+
+    return tuple(first_date + timedelta(days=index) for index in range(7))
 
 
 def parse_booking_calendar_page(html: str, year: int) -> BookingCalendarPage:
@@ -119,7 +112,9 @@ def parse_booking_calendar_page(html: str, year: int) -> BookingCalendarPage:
             start_time = time.fromisoformat(match.group(1))
             end_time = time.fromisoformat(match.group(2))
         except ValueError as error:
-            raise BookingPageParseError(f"Unrecognized calendar slot: {title}") from error
+            raise BookingPageParseError(
+                f"Unrecognized calendar slot: {title}"
+            ) from error
 
         starts_at = datetime.combine(dates[day_index], start_time)
         ends_at = datetime.combine(dates[day_index], end_time)
@@ -142,9 +137,7 @@ def parse_booking_calendar_page(html: str, year: int) -> BookingCalendarPage:
             BookingCalendarSlot(
                 starts_at=starts_at,
                 ends_at=ends_at,
-                available=(
-                    not button.has_attr("disabled") and status == "ledigt"
-                ),
+                available=(not button.has_attr("disabled") and status == "ledigt"),
                 event_target=event_target,
                 event_argument=event_argument,
             )
@@ -160,10 +153,11 @@ def parse_booking_calendar_page(html: str, year: int) -> BookingCalendarPage:
     )
 
 
-def parse_booking_page(html: str) -> list[Machine]:
+def parse_calendar_slot_booking_page(html: str) -> list[Machine]:
     """Extract available machines from an ELS machine-selection page."""
     soup = BeautifulSoup(html, "html.parser")
     if soup.find(id="lbMaskingruppValdtidRubrik") is None:
+        print(html)
         raise BookingPageParseError("Machine selection page is not recognizable")
 
     machines: list[Machine] = []

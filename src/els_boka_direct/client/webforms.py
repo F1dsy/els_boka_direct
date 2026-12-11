@@ -29,6 +29,9 @@ class WebFormsPostback:
 
 @dataclass(frozen=True, slots=True)
 class WebFormsForm:
+    """This class represents a parsed form and includes the action and method
+    as well as all relevant FormFields with their names and values."""
+
     action: str
     method: str
     fields: FormFields
@@ -101,7 +104,9 @@ def _successful_fields(form: Tag) -> FormFields:
                 "checked"
             ):
                 continue
-            value = str(control.get("value", "on" if control_type == "checkbox" else ""))
+            value = str(
+                control.get("value", "on" if control_type == "checkbox" else "")
+            )
             fields.append((name, value))
         elif control.name == "textarea":
             fields.append((name, control.get_text()))
@@ -113,7 +118,9 @@ def _successful_fields(form: Tag) -> FormFields:
                 if option.has_attr("selected") and not _is_disabled(option)
             ]
             if not selected and not control.has_attr("multiple"):
-                selected = [option for option in options if not _is_disabled(option)][:1]
+                selected = [option for option in options if not _is_disabled(option)][
+                    :1
+                ]
 
             for option in selected:
                 option_value = option.get("value")

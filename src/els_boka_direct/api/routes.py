@@ -1,10 +1,10 @@
 """Public API routes."""
 
-from datetime import datetime, date
 from collections.abc import Awaitable
+from datetime import datetime
 from typing import Any, NoReturn, TypeVar
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from els_boka_direct.api.schemas import (
@@ -28,6 +28,7 @@ from els_boka_direct.scraper.status_page import StatusPageParseError
 from els_boka_direct.services.service import (
     ELSService,
     InvalidCredentialsError,
+    LoginSession,
     MachineNotFoundError,
     SessionNotFoundError,
 )
@@ -38,24 +39,59 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_els_service(request: Request) -> ELSService:
-    return request.app.state.authentication_service
+    return request.app.state.els_service
 
 
-def get_access_token(
+async def _login_els(service: ELSService) -> LoginSession:
+    try:
+        return await service.login()
+    except InvalidCredentialsError as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(error),
+        ) from error
+    except (ELSClientError, WebFormsParseError, LoginPageParseError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not complete login with ELS Boka Direkt",
+        ) from error
+
+
+async def get_access_token(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    service: ELSService = Depends(get_els_service),
 ) -> str:
-    if credentials is None:
+    if credentials is not None:
+        return credentials.credentials
+
+    if not request.app.state.development_auth_bypass:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Bearer session token required",
         )
-    return credentials.credentials
+
+    async with request.app.state.development_auth_lock:
+        access_token = request.app.state.development_access_token
+        if access_token is not None:
+            try:
+                await service.get_client(access_token)
+            except SessionNotFoundError:
+                access_token = None
+
+        if access_token is None:
+            session = await _login_els(service)
+            access_token = session.access_token
+            request.app.state.development_access_token = access_token
+
+    return access_token
 
 
 _Result = TypeVar("_Result")
 
 
 async def _call_service(operation: Awaitable[_Result]) -> _Result:
+    """Calls the service - handles all internal errors and returns API errors."""
     try:
         return await operation
     except SessionNotFoundError as error:
@@ -73,8 +109,8 @@ async def _call_service(operation: Awaitable[_Result]) -> _Result:
         StatusPageParseError,
     ) as error:
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Could not retrieve data from ELS Boka Direkt",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(error),
         ) from error
 
 
@@ -90,18 +126,7 @@ async def authenticate_els(
     service: ELSService = Depends(get_els_service),
 ) -> LoginResponse:
     """Log in to ELS and create an in-memory API session."""
-    try:
-        session = await service.login()
-    except InvalidCredentialsError as error:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=str(error),
-        ) from error
-    except (ELSClientError, WebFormsParseError, LoginPageParseError) as error:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Could not complete login with ELS Boka Direkt",
-        ) from error
+    session = await _login_els(service)
 
     return LoginResponse(
         access_token=session.access_token,
@@ -115,11 +140,19 @@ async def authenticate_els(
     tags=["authentication"],
 )
 async def logout(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     service: ELSService = Depends(get_els_service),
 ) -> Response:
     """End an in-memory API session."""
     if credentials is None:
+        if request.app.state.development_auth_bypass:
+            async with request.app.state.development_auth_lock:
+                access_token = request.app.state.development_access_token
+                request.app.state.development_access_token = None
+                if access_token is not None:
+                    await service.logout(access_token)
+            return Response(status_code=status.HTTP_204_NO_CONTENT)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Bearer session token required",
@@ -240,34 +273,37 @@ async def cancel_booking(
     tags=["bookings"],
 )
 async def get_calendar_slots(
-    start_date: date,
-    end_date: date,
     access_token: str = Depends(get_access_token),
     service: ELSService = Depends(get_els_service),
 ) -> list[CalendarSlot]:
-    if end_date < start_date:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="end_date must be on or after start_date",
-        )
-
-    return await _call_service(
-        service.get_calendar_slots(access_token, start_date, end_date)
-    )
+    return await _call_service(service.get_calendar_slots(access_token))
 
 
 @v1_router.get(
-    "/calendar/slot",
+    "/calendar/",
     response_model=list[Machine],
     tags=["bookings"],
 )
 async def get_available_machines(
-    slot: CalendarSlot,
+    starts_at: datetime,
+    ends_at: datetime,
     access_token: str = Depends(get_access_token),
     service: ELSService = Depends(get_els_service),
 ) -> list[Machine]:
     """Get available machines for a slot."""
-    return await _call_service(service.get_available_machines(access_token, slot))
+    if ends_at <= starts_at:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="ends_at must be later than starts_at",
+        )
+    slot = CalendarSlot(
+        starts_at=starts_at,
+        ends_at=ends_at,
+        available=True,
+    )
+    return await _call_service(
+        service.get_available_machines_for_slot(access_token, slot)
+    )
 
 
 @v1_router.get("/settings", response_model=dict[str, Any], tags=["settings"])

@@ -29,10 +29,8 @@ class FakeELSClient(ELSClient):
             timeslot=(time(10, 0), time(10, 45)),
         )
 
-    async def login(self, username: str, password: str) -> LoginPageResult:
-        return LoginPageResult(
-            authenticated=username == "user" and password == "password"
-        )
+    async def login(self) -> LoginPageResult:
+        return LoginPageResult(authenticated=True)
 
     async def get_machines(self) -> list[Machine]:
         self.calls.append("machines")
@@ -51,17 +49,12 @@ class FakeELSClient(ELSClient):
         self.calls.append("my_page")
         return [self.booking]
 
-    async def get_calendar_slots(
-        self, start_date: date, end_date: date
-    ) -> list[CalendarSlot]:
+    async def get_calendar_slots(self) -> list[CalendarSlot]:
         self.calls.append("calendar")
-        if end_date < start_date:
-            return []
-        starts_at = datetime.combine(start_date, time(7, 45))
         return [
             CalendarSlot(
-                starts_at=starts_at,
-                ends_at=datetime.combine(start_date, time(10)),
+                starts_at=datetime(2026, 12, 12, 7, 45),
+                ends_at=datetime(2026, 12, 12, 10),
                 available=True,
             )
         ]
@@ -77,7 +70,7 @@ class FakeELSClient(ELSClient):
 def test_get_endpoints_use_service_and_els_page_methods() -> None:
     els_client = FakeELSClient()
     service = ELSService(client_factory=lambda: els_client)
-    app = create_app(authentication_service=service)
+    app = create_app(els_service=service)
 
     with TestClient(app) as client:
         login = client.post(
@@ -102,24 +95,30 @@ def test_get_endpoints_use_service_and_els_page_methods() -> None:
         )
         calendar = client.get(
             "/api/v1/calendar",
-            params={"start_date": "2026-12-12", "end_date": "2026-12-12"},
             headers=headers,
         )
         assert calendar.status_code == 200
         assert calendar.json()[0]["available"] is True
 
-        available_machines = client.request(
-            "GET",
-            "/api/v1/calendar/slot",
-            json={
+        available_machines = client.get(
+            "/api/v1/calendar/",
+            params={
                 "starts_at": "2026-12-12T07:45:00",
                 "ends_at": "2026-12-12T10:00:00",
-                "available": True,
             },
             headers=headers,
         )
         assert available_machines.status_code == 200
         assert available_machines.json()[0]["name"] == "Vask 1"
+        invalid_slot = client.get(
+            "/api/v1/calendar/",
+            params={
+                "starts_at": "2026-12-12T10:00:00",
+                "ends_at": "2026-12-12T07:45:00",
+            },
+            headers=headers,
+        )
+        assert invalid_slot.status_code == 422
 
     assert els_client.calls == [
         "machines",
@@ -130,3 +129,21 @@ def test_get_endpoints_use_service_and_els_page_methods() -> None:
         "calendar",
         "available_machines",
     ]
+
+
+def test_development_requests_use_els_session_without_bearer(monkeypatch) -> None:
+    monkeypatch.setenv("ELS_BOKA_ENVIRONMENT", "development")
+    els_client = FakeELSClient()
+    service = ELSService(client_factory=lambda: els_client)
+    app = create_app(els_service=service)
+
+    with TestClient(app) as client:
+        response = client.get("/api/v1/machines")
+        logout = client.delete("/api/v1/auth/session")
+        response_after_logout = client.get("/api/v1/machines")
+
+    assert response.status_code == 200
+    assert response.json()[0]["name"] == "Vask 1"
+    assert logout.status_code == 204
+    assert response_after_logout.status_code == 200
+    assert els_client.calls == ["machines", "machines"]

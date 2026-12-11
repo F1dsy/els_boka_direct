@@ -1,0 +1,87 @@
+
+<!DOCTYPE html>
+<html lang="sv">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="description" content="R-CARD M5 Webbokning för ELS (ELS Boka Direkt)" /><title>
+	ELS Boka Direkt
+</title><link href="../styles.css" rel="stylesheet" />
+    <script src='/DB0085/Script/jquery-3.7.1.min.js'></script>
+    <script>
+        $(function () {
+            const messagediv = $('div[id$="PanelMessage"]'),
+                message = $('span[id$="MessageText"]'),
+                msgImg = $('img[id$="MessageImg"]'),
+                msgType = $('input[id$="MessageType"]');
+
+            messagediv.hide();
+
+            if ($.trim(message.text()).length > 0) {
+                const baseUrl = '/DB0085/';
+                msgImg.attr('src', baseUrl + (msgType.val() === 'ERROR' ? 'grafik/error.png' : 'grafik/Ok32.png'));
+                messagediv.show(200);
+            }
+        });
+    </script>
+    
+</head>
+<body>
+    <form method="post" action="./ErrorInfoPage.aspx" id="form1">
+<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="/wEPDwULLTE4NzM1MzQwMjIPZBYCZg9kFgICAw9kFgYCAQ8PFgIeB1Zpc2libGVoZBYCZg8VAhkvREIwMDg1L2dyYWZpay91bmxvY2sucG5nB0xvZyBpbmRkAgMPZBYEAgEPDxYCHgRUZXh0BXVJbmdlbiBrb250YWt0IG1lZCBzeXN0ZW1ldC4gS29udGFrdGEgc3lzdGVtYW5zdmFyaWcuPHA+TWVyIGRldGFsamVyYWQgaW5mb3JtYXRpb24gb20gcHJvYmxlbWV0IGZpbm5zIGkgZmVsbG9nZ2VuLjwvcD5kZAIDDw8WAh8BBRNHw6UgdGlsbCBzdGFydHNpZGFuZGQCBQ8PFgIfAQUyVmVyc2lvbiAxLjUuNCBDb3B5cmlnaHQgRWxlY3Ryb2x1eCBQcm9mZXNzaW9uYWwgQUJkZGQnU+aeFsv7ZoiTSrBw67YRC3KbfpT5sysPa/JWLLQr7w==" />
+
+<input type="hidden" name="__VIEWSTATEGENERATOR" id="__VIEWSTATEGENERATOR" value="219F1404" />
+<input type="hidden" name="__PREVIOUSPAGE" id="__PREVIOUSPAGE" value="RTK8UchS2-SBjB7DxZOKDjWexodxC48Sipe-YhJpPydjJJ5aNjuvndyjhQKVI4yVISRFQTeMrXqLxJKHvGfL3b2F4g4t01xuFRFrxgLMzandOJTTsFoJVZv0MkAU7Zx20" />
+<input type="hidden" name="__EVENTVALIDATION" id="__EVENTVALIDATION" value="/wEdAAOCFqvoDak4qJtNVeaEw+JIhuD8wz2h3vZjnXnLv7R9TGqLd0tMIV2Qfpjr0B1eK1TS3gyAv2+7yBHMNppUpp5ehtxoauaE4CIhkKp/Akporg==" />
+        <div class="main-container">
+            <table cellspacing="6" cellpadding="0" width="760" align="center" border="0">
+                <tr>
+                    <td class="logo-cell">
+                        <img src='/DB0085/grafik/logo.jpg' alt="">
+                    </td>
+                </tr>
+                <tr>
+                    <td class="time-cell">
+                        <span id="lbTid" class="ELS_M"></span>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <div class="buttons">
+                        </div>
+                        <div class="buttons buttons-right">
+                            
+                        </div>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <div id="PanelMessage" class="panel">
+	
+                            <div class="message-image-container">
+                                <img id="MessageImg" alt="" class="icon-small" src="../grafik/error.png" />
+                            </div>
+                            <div class="message-text-container">
+                                <span id="MessageText"></span>
+                            </div>
+                            <input type="hidden" name="ctl00$MessageType" id="MessageType" value="ERROR" />
+                        
+</div>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        
+    <span id="lblErrorMsg">Ingen kontakt med systemet. Kontakta systemansvarig.<p>Mer detaljerad information om problemet finns i felloggen.</p></span>
+    <p style="text-align: right; text-decoration: underline;">
+        <a id="lnkStartpage" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$ContentPlaceHolder1$lnkStartpage&quot;, &quot;&quot;, false, &quot;&quot;, &quot;../Default.aspx&quot;, false, true))">Gå till startsidan</a>
+    </p>
+
+                    </td>
+                </tr>
+            </table>
+        </div>
+        <div align="center">
+            <span id="lbCopyright" class="label-text"></span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+            <span id="lbVersion" class="label-text">Version 1.5.4 Copyright Electrolux Professional AB</span>
+        </div>
+    </form>
+</body>
+</html>

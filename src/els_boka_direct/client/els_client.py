@@ -1,6 +1,7 @@
 """HTTP client for ELS Boka Direkt."""
 
 from datetime import date, timedelta
+from pathlib import Path
 from urllib.parse import urlencode, urljoin
 
 from bs4 import BeautifulSoup, Tag
@@ -15,7 +16,11 @@ from els_boka_direct.client.webforms import (
 from els_boka_direct.core.config import get_settings
 from els_boka_direct.models.balance import Balance
 from els_boka_direct.models.booking import Booking
-from els_boka_direct.scraper.login_page import LoginPageResult, parse_login_page
+from els_boka_direct.scraper.login_page import (
+    LoginPageParseError,
+    LoginPageResult,
+    parse_login_page,
+)
 
 from els_boka_direct.models.machine import Machine
 from els_boka_direct.scraper.status_page import parse_status_page
@@ -26,14 +31,14 @@ from els_boka_direct.scraper.booking_page import (
     BookingCalendarSlot,
     BookingPageParseError,
     parse_booking_calendar_page,
-    parse_booking_page,
+    parse_calendar_slot_booking_page,
 )
 
 LOGIN_PAGE_PATH = "/DB0085/Default.aspx"
+ERROR_INFO_PAGE_PATH = "/DB0085/ErrorPages/ErrorInfoPage.aspx"
 STATUS_PAGE_PATH = "/DB0085/Machine/MachineGroupStat.aspx"
 BALANCE_PAGE_PATH = "/DB0085/ELS_DEB/LoadBalance.aspx"
 MY_PAGE_PATH = "/DB0085/Booking/BookingMain.aspx"
-BOOKING_PAGE_PATH = "/DB0085/Booking/BookingCalendar.aspx"
 
 LOGIN_EVENT_TARGET = "ctl00$ContentPlaceHolder1$btOK"
 USERNAME_FIELD = "ctl00$ContentPlaceHolder1$tbUsername"
@@ -42,6 +47,10 @@ PASSWORD_FIELD = "ctl00$ContentPlaceHolder1$tbPassword"
 
 class ELSClientError(RuntimeError):
     """Raised when an ELS HTTP request fails."""
+
+
+class _ELSClientPageRecoveryError(ELSClientError):
+    """Raised when a retried request returns an ELS error page."""
 
 
 class ELSClient:
@@ -76,19 +85,73 @@ class ELSClient:
         data: FormFields | None = None,
     ) -> httpx.Response:
         try:
-            if data is None:
-                response = await self._http.request(method, url)
-            else:
-                response = await self._http.request(
-                    method,
-                    url,
-                    content=urlencode(data),
-                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+            response = await self._send_request(method, url, data=data)
+            if self._needs_reauthentication(url, response):
+                result = await self.login()
+                if not result.authenticated:
+                    self._write_response_log(response)
+                    raise ELSClientError("Automatic login to ELS Boka Direkt failed")
+
+                response = await self._send_request(method, url, data=data)
+                if self._needs_reauthentication(url, response):
+                    self._write_response_log(response)
+                    raise ELSClientError(
+                        "ELS Boka Direkt session could not be restored"
+                    )
+
+            if (
+                response.url.path == ERROR_INFO_PAGE_PATH
+                and httpx.URL(url).path != ERROR_INFO_PAGE_PATH
+            ):
+                self._write_response_log(response)
+                raise _ELSClientPageRecoveryError(
+                    "ELS Boka Direkt returned an ErrorInfo page; see log.html"
                 )
+
             response.raise_for_status()
             return response
         except httpx.HTTPError as error:
             raise ELSClientError("Request to ELS Boka Direkt failed") from error
+
+    @staticmethod
+    def _write_response_log(response: httpx.Response) -> None:
+        Path("log.html").write_text(response.text, encoding="utf-8")
+
+    async def _send_request(
+        self,
+        method: str,
+        url: str,
+        *,
+        data: FormFields | None = None,
+    ) -> httpx.Response:
+        if data is None:
+            return await self._http.request(method, url)
+        return await self._http.request(
+            method,
+            url,
+            content=urlencode(data),
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+
+    @staticmethod
+    def _needs_reauthentication(url: str, response: httpx.Response) -> bool:
+        if httpx.URL(url).path in (LOGIN_PAGE_PATH, ERROR_INFO_PAGE_PATH):
+            return False
+        if response.status_code in (401, 403):
+            return True
+        if response.url.path == LOGIN_PAGE_PATH:
+            return True
+
+        try:
+            return not parse_login_page(response.text).authenticated
+        except LoginPageParseError:
+            soup = BeautifulSoup(response.text, "html.parser")
+            error_message = soup.find(id="lblErrorMsg")
+            if not isinstance(error_message, Tag):
+                return False
+            return soup.find(id="lnkStartpage") is not None and error_message.get_text(
+                " ", strip=True
+            ).startswith("An unknown error occurred.")
 
     async def login(self) -> LoginPageResult:
         """Submit the login form and inspect the response for login outcome."""
@@ -228,79 +291,58 @@ class ELSClient:
             urljoin(str(response.url), form.action),
             data=(
                 *form.fields,
-                (name, str(button.get("value", ""))),
+                (name, str(button.get("value", ">>"))),
             ),
         )
 
-    async def _get_calendar_page_for_date(
-        self,
-        target_date: date,
-    ) -> tuple[httpx.Response, BookingCalendarPage]:
+    async def _open_booking_calendar(self) -> httpx.Response:
         response = await self._request(
             "GET",
-            urljoin(self._base_url, BOOKING_PAGE_PATH),
+            urljoin(self._base_url, MY_PAGE_PATH),
         )
-        page = parse_booking_calendar_page(response.text, date.today().year)
+        soup = BeautifulSoup(response.text, "html.parser")
+        # <a id="LinkBooking"> is the Booking Button to navigate to calendar
+        link = soup.find("a", id="LinkBooking")
+        if not isinstance(link, Tag) or not link.get("href"):
+            raise WebFormsParseError("Booking navigation link is missing")
 
-        while target_date < page.first_date:
-            response = await self._move_booking_calendar(response, "btCalendarPrevious")
-            previous_page_year = (page.first_date - timedelta(days=7)).year
-            previous_page = parse_booking_calendar_page(
-                response.text, previous_page_year
+        form = parse_webforms_form(response.text)
+        if form.method != "post":
+            raise WebFormsParseError(
+                f"Expected a POST booking form, got {form.method.upper()}"
             )
-            if previous_page.first_date >= page.first_date:
-                raise BookingPageParseError("Previous calendar page did not move back")
-            page = previous_page
-
-        while target_date > page.last_date:
-            response = await self._move_booking_calendar(response, "btCalendarNext")
-            next_page_year = (page.first_date + timedelta(days=7)).year
-            next_page = parse_booking_calendar_page(response.text, next_page_year)
-            if next_page.first_date <= page.first_date:
-                raise BookingPageParseError("Next calendar page did not move forward")
-            page = next_page
-
-        return response, page
+        postback = form.prepare_postback_from_link(str(link["href"]))
+        return await self._request(
+            postback.method,
+            urljoin(str(response.url), postback.action),
+            data=postback.fields,
+        )
 
     async def get_calendar_slots(
         self,
-        start_date: date,
-        end_date: date,
     ) -> list[CalendarSlot]:
-        """Return calendar slots between the requested inclusive dates."""
-        if end_date < start_date:
-            raise ValueError("end_date must be on or after start_date")
+        """Return slots from the current and next booking calendar pages."""
 
-        response, page = await self._get_calendar_page_for_date(start_date)
-        slots: list[CalendarSlot] = []
-        while True:
-            slots.extend(
-                CalendarSlot(
-                    starts_at=slot.starts_at,
-                    ends_at=slot.ends_at,
-                    available=slot.available,
-                )
-                for slot in page.slots
-                if start_date <= slot.starts_at.date() <= end_date
+        # Cannot directly navigate to site, needs to go through postback
+        response = await self._open_booking_calendar()
+        page = parse_booking_calendar_page(response.text, date.today().year)
+        slots = [
+            CalendarSlot(
+                starts_at=slot.starts_at,
+                ends_at=slot.ends_at,
+                available=slot.available,
             )
-            if page.last_date >= end_date:
-                break
-
-            response = await self._move_booking_calendar(response, "btCalendarNext")
-            next_page_year = (page.first_date + timedelta(days=7)).year
-            next_page = parse_booking_calendar_page(response.text, next_page_year)
-            if next_page.first_date <= page.first_date:
-                raise BookingPageParseError("Next calendar page did not move forward")
-            page = next_page
+            for slot in page.slots
+        ]
 
         return slots
 
     async def get_available_machines(self, slot: CalendarSlot) -> list[Machine]:
         """Select a calendar slot and return the machines offered for it."""
-        if not slot.available:
-            return []
 
-        response, page = await self._get_calendar_page_for_date(slot.starts_at.date())
+        response = await self._open_booking_calendar()
+        page = parse_booking_calendar_page(response.text, date.today().year)
+
         matching_slots = [
             item
             for item in page.slots
@@ -310,7 +352,7 @@ class ELSClient:
             raise ELSClientError("Requested calendar slot was not found")
         calendar_slot: BookingCalendarSlot = matching_slots[0]
         if not calendar_slot.available:
-            return []
+            raise AssertionError("Calendar Slot not available")
         if not calendar_slot.event_target or calendar_slot.event_argument is None:
             raise WebFormsParseError("Calendar slot postback is missing")
 
@@ -328,14 +370,7 @@ class ELSClient:
             urljoin(str(response.url), postback.action),
             data=postback.fields,
         )
-        return parse_booking_page(selection_page.text)
-
-    async def get_booking_page(self) -> list[Machine]:
-        response = await self._request(
-            "GET",
-            urljoin(self._base_url, BOOKING_PAGE_PATH),
-        )
-        return parse_booking_page(response.text)
+        return parse_calendar_slot_booking_page(selection_page.text)
 
     async def aclose(self) -> None:
         await self._http.aclose()

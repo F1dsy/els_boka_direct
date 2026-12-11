@@ -2,7 +2,6 @@
 
 import asyncio
 from dataclasses import dataclass
-from datetime import datetime, date
 import secrets
 from time import monotonic
 from typing import Callable
@@ -171,19 +170,15 @@ class ELSService:
     async def get_calendar_slots(
         self,
         access_token: str,
-        start_date: date,
-        end_date: date,
     ) -> list[APICalendarSlot]:
         client = await self.get_client(access_token)
-        return await client.get_calendar_slots(start_date, end_date)
+        return await client.get_calendar_slots()
 
-    async def get_available_machines(
+    async def get_available_machines_for_slot(
         self,
         access_token: str,
         slot: APICalendarSlot,
     ) -> list[Machine]:
-        if not slot.available:
-            return []
 
         client = await self.get_client(access_token)
         return await client.get_available_machines(slot)
